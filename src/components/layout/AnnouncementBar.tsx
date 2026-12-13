@@ -1,10 +1,16 @@
 "use client";
 
 import React from "react";
-import { ANNOUNCEMENTS } from "@/data/collections";
+import { ANNOUNCEMENTS as DEFAULT_ANNOUNCEMENTS } from "@/data/collections";
 
-export function AnnouncementBar() {
-  const repeated = [...ANNOUNCEMENTS, ...ANNOUNCEMENTS];
+interface AnnouncementBarProps {
+  messages?: string[];
+}
+
+export function AnnouncementBar({ messages }: AnnouncementBarProps) {
+  const list =
+    messages && messages.length > 0 ? messages : DEFAULT_ANNOUNCEMENTS;
+  const repeated = [...list, ...list];
 
   return (
     <div
@@ -19,7 +25,10 @@ export function AnnouncementBar() {
               className="inline-flex items-center gap-12 text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-200"
             >
               <span>{msg}</span>
-              <span className="h-1 w-1 rounded-full bg-neutral-500" aria-hidden="true" />
+              <span
+                className="h-1 w-1 rounded-full bg-neutral-500"
+                aria-hidden="true"
+              />
             </span>
           ))}
         </div>

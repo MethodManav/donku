@@ -6,17 +6,37 @@ import { Button } from "@/components/ui/button";
 
 export function NewsletterSection() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "error" | "success">("idle");
+  const [status, setStatus] = useState<
+    "idle" | "submitting" | "error" | "success"
+  >("idle");
+  const [welcomeCode, setWelcomeCode] = useState("DONKU10");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     if (!valid) {
       setStatus("error");
       return;
     }
-    setStatus("success");
-    setEmail("");
+
+    setStatus("submitting");
+    try {
+      const res = await fetch("/api/store/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { code?: string };
+        if (data.code) setWelcomeCode(data.code);
+        setStatus("success");
+        setEmail("");
+      } else {
+        setStatus("error");
+      }
+    } catch {
+      setStatus("error");
+    }
   };
 
   return (
@@ -43,7 +63,7 @@ export function NewsletterSection() {
               <p className="text-xs text-neutral-600">
                 Use code{" "}
                 <span className="font-mono font-bold text-neutral-950">
-                  DONKU10
+                  {welcomeCode}
                 </span>{" "}
                 at checkout for 10% off your first bag.
               </p>
@@ -68,8 +88,16 @@ export function NewsletterSection() {
                 placeholder="Enter your email address"
                 className="h-12 flex-1 border border-neutral-300 bg-white px-4 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
               />
-              <Button type="submit" variant="primary" size="lg" className="h-12">
-                <span>Join Dispatch</span>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={status === "submitting"}
+                className="h-12"
+              >
+                <span>
+                  {status === "submitting" ? "Joining..." : "Join Dispatch"}
+                </span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </form>

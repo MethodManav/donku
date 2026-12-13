@@ -5,30 +5,37 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { HERO_CAMPAIGNS } from "@/data/collections";
+import { HERO_CAMPAIGNS as DEFAULT_CAMPAIGNS } from "@/data/collections";
+import type { HeroCampaign } from "@/types/store";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function HeroSection() {
+interface HeroSectionProps {
+  campaigns?: HeroCampaign[];
+}
+
+export function HeroSection({ campaigns }: HeroSectionProps) {
+  const list =
+    campaigns && campaigns.length > 0 ? campaigns : DEFAULT_CAMPAIGNS;
   const [activeIndex, setActiveIndex] = useState(0);
+  const safeIndex = activeIndex % list.length;
 
   useEffect(() => {
+    if (list.length <= 1) return;
     const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % HERO_CAMPAIGNS.length);
+      setActiveIndex((prev) => (prev + 1) % list.length);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [list.length]);
 
-  const campaign = HERO_CAMPAIGNS[activeIndex];
+  const campaign = list[safeIndex];
 
   const handlePrev = () => {
-    setActiveIndex(
-      (prev) => (prev - 1 + HERO_CAMPAIGNS.length) % HERO_CAMPAIGNS.length
-    );
+    setActiveIndex((prev) => (prev - 1 + list.length) % list.length);
   };
 
   const handleNext = () => {
-    setActiveIndex((prev) => (prev + 1) % HERO_CAMPAIGNS.length);
+    setActiveIndex((prev) => (prev + 1) % list.length);
   };
 
   return (
@@ -46,7 +53,6 @@ export function HeroSection() {
             transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0"
           >
-            {/* Desktop Editorial Banner */}
             <Image
               src={campaign.desktopImage}
               alt={campaign.headline}
@@ -55,21 +61,18 @@ export function HeroSection() {
               sizes="100vw"
               className="hidden md:block object-cover object-center"
             />
-            {/* Mobile-Specific Editorial Banner */}
             <Image
-              src={campaign.mobileImage}
+              src={campaign.mobileImage || campaign.desktopImage}
               alt={campaign.headline}
               fill
               priority
               sizes="100vw"
               className="block md:hidden object-cover object-center"
             />
-            {/* Editorial Gradient Scrim */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/15 md:bg-gradient-to-r md:from-black/75 md:via-black/35 md:to-transparent" />
           </motion.div>
         </AnimatePresence>
 
-        {/* Content Overlay */}
         <div className="relative z-10 mx-auto flex h-full max-w-[1440px] flex-col justify-end px-5 pb-14 sm:px-8 md:pb-20 lg:px-12">
           <AnimatePresence mode="wait">
             <motion.div
@@ -112,51 +115,52 @@ export function HeroSection() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Carousel Controls & Indicators */}
-          <div className="mt-8 flex items-center justify-between border-t border-white/15 pt-5">
-            <div className="flex items-center gap-3">
-              {HERO_CAMPAIGNS.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`View campaign ${idx + 1}`}
-                  className="group flex items-center gap-2 cursor-pointer py-1"
-                >
-                  <span
-                    className={cn(
-                      "block h-[2px] transition-all duration-300",
-                      activeIndex === idx
-                        ? "w-10 bg-white"
-                        : "w-5 bg-white/35 group-hover:bg-white/70"
-                    )}
-                  />
-                  <span className="text-[10px] font-mono text-white/70">
-                    0{idx + 1}
-                  </span>
-                </button>
-              ))}
-            </div>
+          {list.length > 1 && (
+            <div className="mt-8 flex items-center justify-between border-t border-white/15 pt-5">
+              <div className="flex items-center gap-3">
+                {list.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    aria-label={`View campaign ${idx + 1}`}
+                    className="group flex items-center gap-2 cursor-pointer py-1"
+                  >
+                    <span
+                      className={cn(
+                        "block h-[2px] transition-all duration-300",
+                        safeIndex === idx
+                          ? "w-10 bg-white"
+                          : "w-5 bg-white/35 group-hover:bg-white/70"
+                      )}
+                    />
+                    <span className="text-[10px] font-mono text-white/70">
+                      0{idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handlePrev}
-                aria-label="Previous campaign"
-                className="flex h-9 w-9 items-center justify-center border border-white/25 bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950 cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNext}
-                aria-label="Next campaign"
-                className="flex h-9 w-9 items-center justify-center border border-white/25 bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950 cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  aria-label="Previous campaign"
+                  className="flex h-9 w-9 items-center justify-center border border-white/25 bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label="Next campaign"
+                  className="flex h-9 w-9 items-center justify-center border border-white/25 bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950 cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>

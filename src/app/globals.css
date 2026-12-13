@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-admin-theme="dark"], [data-admin-theme="dark"] *));
 
 :root {
   --background: #ffffff;

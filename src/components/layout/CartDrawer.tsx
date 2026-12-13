@@ -44,9 +44,9 @@ export function CartDrawer() {
     )
   );
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = applyDiscountCode(promoInput);
+    const res = await applyDiscountCode(promoInput);
     setPromoFeedback(res);
     if (res.valid) setPromoInput("");
   };

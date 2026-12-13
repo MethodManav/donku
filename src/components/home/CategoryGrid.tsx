@@ -5,9 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
-import { CATEGORIES } from "@/data/categories";
+import { CATEGORIES as DEFAULT_CATEGORIES } from "@/data/categories";
+import type { CategoryInfo } from "@/types/store";
 
-export function CategoryGrid() {
+interface CategoryGridProps {
+  categories?: CategoryInfo[];
+}
+
+export function CategoryGrid({
+  categories = DEFAULT_CATEGORIES,
+}: CategoryGridProps) {
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
       <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -29,7 +36,7 @@ export function CategoryGrid() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {CATEGORIES.map((category, idx) => (
+        {categories.map((category, idx) => (
           <motion.div
             key={category.slug}
             initial={{ opacity: 0, y: 16 }}

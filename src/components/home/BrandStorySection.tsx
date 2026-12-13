@@ -14,12 +14,33 @@ const SPECS = [
   { metric: "24–48H", label: "Mumbai Studio Dispatch" },
 ];
 
-export function BrandStorySection() {
+interface BrandStorySectionProps {
+  story?: {
+    eyebrow: string;
+    headline: string;
+    bodyPrimary: string;
+    bodySecondary: string;
+    image: string;
+    badgeText: string;
+  };
+}
+
+export function BrandStorySection({ story }: BrandStorySectionProps) {
+  const content = story ?? {
+    eyebrow: "Brand Identity · Built Different",
+    headline: "Engineered Weight. Unapologetic Form.",
+    bodyPrimary:
+      "DONKU was founded on an obsession with tactile permanence. Every silhouette starts from custom-knitted Indian organic cotton yarns, calibrated down to collar rib recovery, shoulder drop angle, and pigment wash patina.",
+    bodySecondary:
+      "We reject disposable fast fashion. Our drops are produced in measured runs designed to anchor your wardrobe across years—not weeks.",
+    image: "/images/col-monolith-heavy.jpg",
+    badgeText: "Atelier Mumbai · Est. India",
+  };
+
   return (
     <section className="bg-[#0A0A0A] text-white">
       <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
-          {/* Editorial Visual */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -29,7 +50,7 @@ export function BrandStorySection() {
           >
             <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-900">
               <Image
-                src="/images/col-monolith-heavy.jpg"
+                src={content.image}
                 alt="DONKU craftsmanship and architectural silhouettes"
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
@@ -38,13 +59,12 @@ export function BrandStorySection() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
               <div className="absolute bottom-5 left-5 border border-white/25 bg-black/55 px-4 py-2 backdrop-blur-md">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-neutral-200">
-                  Atelier Mumbai · Est. India
+                  {content.badgeText}
                 </p>
               </div>
             </div>
           </motion.div>
 
-          {/* Brand Narrative */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -53,25 +73,21 @@ export function BrandStorySection() {
             className="lg:col-span-6"
           >
             <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-neutral-400">
-              Brand Identity · Built Different
+              {content.eyebrow}
             </p>
             <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold uppercase leading-[1.02] tracking-tight text-white sm:text-4xl lg:text-5xl">
-              Engineered Weight. Unapologetic Form.
+              {content.headline}
             </h2>
 
             <p className="mt-6 text-sm leading-relaxed text-neutral-300 sm:text-base">
-              DONKU was founded on an obsession with tactile permanence. Every
-              silhouette starts from custom-knitted Indian organic cotton yarns,
-              calibrated down to collar rib recovery, shoulder drop angle, and
-              pigment wash patina.
+              {content.bodyPrimary}
             </p>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-400">
-              We reject disposable fast fashion. Our drops are produced in
-              measured runs designed to anchor your wardrobe across years—not
-              weeks.
-            </p>
+            {content.bodySecondary && (
+              <p className="mt-4 text-sm leading-relaxed text-neutral-400">
+                {content.bodySecondary}
+              </p>
+            )}
 
-            {/* Metric Strip */}
             <div className="mt-10 grid grid-cols-2 gap-6 border-y border-neutral-800 py-7 sm:grid-cols-4">
               {SPECS.map((item) => (
                 <div key={item.metric}>

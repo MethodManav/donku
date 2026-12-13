@@ -1,11 +1,29 @@
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { DonkuLogo } from "@/components/brand/DonkuLogo";
-import { CATEGORIES } from "@/data/categories";
+import { CATEGORIES as DEFAULT_CATEGORIES } from "@/data/categories";
+import type { CategoryInfo } from "@/types/store";
+import type { NavigationConfig } from "@/lib/services/storefront";
 
 const PAYMENT_METHODS = ["UPI", "VISA", "MASTERCARD", "RUPAY", "NETBANKING", "COD"];
 
-export function Footer() {
+interface FooterProps {
+  categories?: CategoryInfo[];
+  navigation?: NavigationConfig;
+}
+
+export function Footer({
+  categories = DEFAULT_CATEGORIES,
+  navigation,
+}: FooterProps) {
+  const socials = navigation?.socialLinks ?? {
+    instagram: "https://instagram.com",
+    youtube: "https://youtube.com",
+    x: "https://x.com",
+  };
+  const locationText =
+    navigation?.locationText || "Lower Parel, Mumbai · Shipping Pan-India";
+
   return (
     <footer className="border-t border-neutral-800 bg-[#0A0A0A] text-white">
       <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
@@ -19,12 +37,12 @@ export function Footer() {
             </p>
             <div className="mt-6 flex items-center gap-2 text-xs text-neutral-400">
               <MapPin className="h-3.5 w-3.5 text-neutral-500" />
-              <span>Lower Parel, Mumbai · Shipping Pan-India</span>
+              <span>{locationText}</span>
             </div>
 
             <div className="mt-6 flex items-center gap-3">
               <a
-                href="https://instagram.com"
+                href={socials.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="DONKU on Instagram"
@@ -37,7 +55,7 @@ export function Footer() {
                 </svg>
               </a>
               <a
-                href="https://youtube.com"
+                href={socials.youtube}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="DONKU on YouTube"
@@ -49,7 +67,7 @@ export function Footer() {
                 </svg>
               </a>
               <a
-                href="https://x.com"
+                href={socials.x}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="DONKU on X"
@@ -84,7 +102,7 @@ export function Footer() {
                   Bestsellers
                 </Link>
               </li>
-              {CATEGORIES.slice(0, 5).map((cat) => (
+              {categories.slice(0, 5).map((cat) => (
                 <li key={cat.slug}>
                   <Link
                     href={`/categories/${cat.slug}`}
@@ -141,6 +159,14 @@ export function Footer() {
                   className="transition-colors hover:text-white"
                 >
                   Track Your Order
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/admin"
+                  className="text-neutral-500 transition-colors hover:text-neutral-300"
+                >
+                  Admin Console
                 </Link>
               </li>
             </ul>

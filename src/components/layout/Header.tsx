@@ -14,15 +14,25 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { DonkuLogo } from "@/components/brand/DonkuLogo";
-import { CATEGORIES } from "@/data/categories";
-import { COLLECTIONS } from "@/data/collections";
+import { CATEGORIES as DEFAULT_CATEGORIES } from "@/data/categories";
+import { COLLECTIONS as DEFAULT_COLLECTIONS } from "@/data/collections";
+import type { CategoryInfo, CollectionInfo } from "@/types/store";
 import { useStore } from "@/context/store-context";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 
 type MegaMenuKey = "collections" | "categories" | null;
 
-export function Header() {
+interface HeaderProps {
+  categories?: CategoryInfo[];
+  collections?: CollectionInfo[];
+  headerLinks?: { label: string; href: string }[];
+}
+
+export function Header({
+  categories = DEFAULT_CATEGORIES,
+  collections = DEFAULT_COLLECTIONS,
+}: HeaderProps) {
   const { cartCount, isHydrated, openCart, openSearch } = useStore();
   const [activeMenu, setActiveMenu] = useState<MegaMenuKey>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -191,7 +201,7 @@ export function Header() {
                       Apparel & Objects
                     </p>
                     <ul className="grid grid-cols-2 gap-y-3 gap-x-4">
-                      {CATEGORIES.map((cat) => (
+                      {categories.map((cat) => (
                         <li key={cat.slug}>
                           <Link
                             href={`/categories/${cat.slug}`}
@@ -218,7 +228,7 @@ export function Header() {
                     </div>
                   </div>
                   <div className="col-span-8 grid grid-cols-4 gap-4">
-                    {CATEGORIES.slice(0, 4).map((cat) => (
+                    {categories.slice(0, 4).map((cat) => (
                       <Link
                         key={cat.slug}
                         href={`/categories/${cat.slug}`}
@@ -251,7 +261,7 @@ export function Header() {
                       Seasonal Capsules
                     </p>
                     <ul className="space-y-4">
-                      {COLLECTIONS.map((col) => (
+                      {collections.map((col) => (
                         <li key={col.slug}>
                           <Link
                             href={`/collections/${col.slug}`}
@@ -275,7 +285,7 @@ export function Header() {
                     </ul>
                   </div>
                   <div className="col-span-8 grid grid-cols-2 gap-6">
-                    {COLLECTIONS.slice(0, 2).map((col) => (
+                    {collections.slice(0, 2).map((col) => (
                       <Link
                         key={col.slug}
                         href={`/collections/${col.slug}`}
@@ -355,7 +365,7 @@ export function Header() {
             </button>
             {mobileAccordion === "categories" && (
               <div className="mt-2 grid grid-cols-2 gap-2 pb-3">
-                {CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <Link
                     key={cat.slug}
                     href={`/categories/${cat.slug}`}
@@ -397,7 +407,7 @@ export function Header() {
             </button>
             {mobileAccordion === "collections" && (
               <div className="mt-1 space-y-2 pb-3">
-                {COLLECTIONS.map((col) => (
+                {collections.map((col) => (
                   <Link
                     key={col.slug}
                     href={`/collections/${col.slug}`}

@@ -5,10 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { COLLECTIONS } from "@/data/collections";
+import { COLLECTIONS as DEFAULT_COLLECTIONS } from "@/data/collections";
+import type { CollectionInfo } from "@/types/store";
 import { Button } from "@/components/ui/button";
 
-export function FeaturedCollections() {
+interface FeaturedCollectionsProps {
+  collections?: CollectionInfo[];
+}
+
+export function FeaturedCollections({
+  collections = DEFAULT_COLLECTIONS,
+}: FeaturedCollectionsProps) {
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
       <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -27,7 +34,7 @@ export function FeaturedCollections() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
-        {COLLECTIONS.map((col, idx) => (
+        {collections.map((col, idx) => (
           <motion.div
             key={col.slug}
             initial={{ opacity: 0, y: 20 }}

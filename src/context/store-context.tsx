@@ -39,7 +39,7 @@ interface StoreContextValue {
   removeFromCart: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearCart: () => void;
-  applyDiscountCode: (code: string) => PromoResult;
+  applyDiscountCode: (code: string, email?: string) => Promise<PromoResult>;
   removeDiscountCode: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -107,24 +107,48 @@ function writeCartStorage(nextCart: CartItem[]) {
   notifyStorage();
 }
 
-function getPromoSnapshot(): string | null {
+interface StoredPromo {
+  code: string;
+  discountAmount: number;
+}
+
+let cachedPromoRaw: string | null = null;
+let cachedPromoParsed: StoredPromo | null = null;
+
+function getPromoSnapshot(): StoredPromo | null {
   if (typeof window === "undefined") return null;
   try {
-    return localStorage.getItem(PROMO_STORAGE_KEY);
+    const raw = localStorage.getItem(PROMO_STORAGE_KEY);
+    if (raw !== cachedPromoRaw) {
+      cachedPromoRaw = raw;
+      if (!raw) {
+        cachedPromoParsed = null;
+      } else if (raw.startsWith("{")) {
+        cachedPromoParsed = JSON.parse(raw) as StoredPromo;
+      } else {
+        cachedPromoParsed = { code: raw, discountAmount: 0 };
+      }
+    }
+    return cachedPromoParsed;
   } catch {
     return null;
   }
 }
 
-function getServerPromoSnapshot(): string | null {
+function getServerPromoSnapshot(): StoredPromo | null {
   return null;
 }
 
-function writePromoStorage(code: string | null) {
+function writePromoStorage(promo: StoredPromo | null) {
   try {
-    if (code) {
-      localStorage.setItem(PROMO_STORAGE_KEY, code);
+    if (promo) {
+      const serialized = JSON.stringify(promo);
+      cachedPromoRaw = serialized;
+      cachedPromoParsed = promo;
+      localStorage.setItem(PROMO_STORAGE_KEY, serialized);
     } else {
+      cachedPromoRaw = null;
+      cachedPromoParsed = null;
       localStorage.removeItem(PROMO_STORAGE_KEY);
     }
   } catch {
@@ -141,7 +165,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     getCartSnapshot,
     getServerCartSnapshot
   );
-  const discountCode = useSyncExternalStore(
+  const storedPromo = useSyncExternalStore(
     subscribeStorage,
     getPromoSnapshot,
     getServerPromoSnapshot
@@ -250,15 +274,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const discountCode = storedPromo?.code ?? null;
   const discountAmount = useMemo(() => {
-    if (!discountCode || subtotal === 0) return 0;
-    const normalized = discountCode.toUpperCase();
-    if (normalized === "DONKU10") return Math.round(subtotal * 0.1);
-    if (normalized === "FIRSTDROP") return Math.min(500, subtotal);
-    if (normalized === "BUILT15" && subtotal >= 5000)
-      return Math.round(subtotal * 0.15);
-    return 0;
-  }, [discountCode, subtotal]);
+    if (!storedPromo || subtotal === 0) return 0;
+    return Math.min(subtotal, storedPromo.discountAmount);
+  }, [storedPromo, subtotal]);
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const shippingFee =
@@ -268,35 +288,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const total = discountedSubtotal + shippingFee;
 
   const applyDiscountCode = useCallback(
-    (rawCode: string): PromoResult => {
+    async (rawCode: string, email?: string): Promise<PromoResult> => {
       const code = rawCode.trim().toUpperCase();
       if (!code) {
         return { valid: false, message: "Enter a promo code." };
       }
-      if (code === "DONKU10") {
-        writePromoStorage(code);
-        return { valid: true, message: "DONKU10 applied — 10% off your bag." };
-      }
-      if (code === "FIRSTDROP") {
-        writePromoStorage(code);
-        return { valid: true, message: "FIRSTDROP applied — ₹500 off." };
-      }
-      if (code === "BUILT15") {
-        if (subtotal < 5000) {
-          return {
-            valid: false,
-            message: "BUILT15 requires a minimum bag total of ₹5,000.",
-          };
+
+      try {
+        const current = getCartSnapshot();
+        const currentSubtotal = current.reduce(
+          (sum, i) => sum + i.price * i.quantity,
+          0
+        );
+        const res = await fetch("/api/store/promo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code,
+            subtotal: currentSubtotal,
+            email,
+            items: current.map((i) => ({
+              productId: i.productId,
+              lineTotal: i.price * i.quantity,
+            })),
+          }),
+        });
+        const data = (await res.json()) as {
+          valid: boolean;
+          message: string;
+          discountAmount: number;
+        };
+
+        if (data.valid) {
+          writePromoStorage({
+            code,
+            discountAmount: data.discountAmount,
+          });
         }
-        writePromoStorage(code);
-        return { valid: true, message: "BUILT15 applied — 15% off." };
+        return { valid: data.valid, message: data.message };
+      } catch {
+        return {
+          valid: false,
+          message: "Unable to verify promo code right now.",
+        };
       }
-      return {
-        valid: false,
-        message: "Invalid code. Try DONKU10 or FIRSTDROP.",
-      };
     },
-    [subtotal]
+    []
   );
 
   const removeDiscountCode = useCallback(() => {

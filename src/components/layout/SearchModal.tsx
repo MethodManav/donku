@@ -1,32 +1,54 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Search, ArrowRight } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { useStore } from "@/context/store-context";
-import { PRODUCTS } from "@/data/products";
+import type { Product } from "@/types/store";
 import { formatINR } from "@/lib/utils";
 
-const TRENDING_TERMS = ["500 GSM", "Hoodie", "Boxy Tee", "Cargo", "Selvedge", "Jacket"];
+const TRENDING_TERMS = [
+  "500 GSM",
+  "Hoodie",
+  "Boxy Tee",
+  "Cargo",
+  "Selvedge",
+  "Jacket",
+];
 
 export function SearchModal() {
   const { isSearchOpen, closeSearch } = useStore();
   const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return PRODUCTS.slice(0, 4);
-    return PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.subtitle.toLowerCase().includes(q) ||
-        p.categoryLabel.toLowerCase().includes(q) ||
-        p.collection.toLowerCase().includes(q) ||
-        (p.gsm && p.gsm.toLowerCase().includes(q))
-    );
-  }, [query]);
+  useEffect(() => {
+    if (!isSearchOpen) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/store/products?q=${encodeURIComponent(query.trim())}`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { products: Product[] };
+          if (active) setResults(data.products);
+        }
+      } catch {
+        // ignore network glitch
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 150);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, isSearchOpen]);
 
   return (
     <Modal
@@ -70,9 +92,11 @@ export function SearchModal() {
 
         <div className="flex items-center justify-between mb-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-400">
-            {query.trim()
-              ? `${results.length} Result${results.length === 1 ? "" : "s"}`
-              : "Recommended Pieces"}
+            {loading
+              ? "Searching..."
+              : query.trim()
+                ? `${results.length} Result${results.length === 1 ? "" : "s"}`
+                : "Recommended Pieces"}
           </p>
           <Link
             href="/categories/all"
@@ -84,7 +108,7 @@ export function SearchModal() {
           </Link>
         </div>
 
-        {results.length === 0 ? (
+        {!loading && results.length === 0 ? (
           <div className="py-12 text-center border border-dashed border-neutral-200">
             <p className="text-sm font-medium text-neutral-900">
               No pieces matched &ldquo;{query}&rdquo;
