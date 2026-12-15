@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import {
   getStorefrontCategories,
   getStorefrontCollections,
@@ -22,8 +23,12 @@ async function HomeContent({
 }) {
   const sp = await searchParams;
   const wantsPreview = sp.preview === "1";
-  const adminSession = wantsPreview ? await getAdminSession() : null;
-  const useDraft = Boolean(wantsPreview && adminSession);
+  let useDraft = false;
+  if (wantsPreview) {
+    await connection();
+    const adminSession = await getAdminSession();
+    useDraft = Boolean(adminSession);
+  }
 
   const [products, categories, collections, settings] = await Promise.all([
     getStorefrontProducts(),

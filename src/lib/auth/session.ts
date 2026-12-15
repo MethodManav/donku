@@ -104,7 +104,8 @@ export async function getAdminSession(): Promise<AdminUserSession | null> {
 
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.role, u.custom_permissions_json, u.active, s.expires_at
+      `SELECT u.id, u.name, u.email, u.role, u.custom_permissions_json, u.active,
+        CASE WHEN s.expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now') THEN 1 ELSE 0 END as is_expired
        FROM staff_sessions s
        JOIN staff_users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
@@ -117,12 +118,12 @@ export async function getAdminSession(): Promise<AdminUserSession | null> {
         role: StaffRole;
         custom_permissions_json: string | null;
         active: number;
-        expires_at: string;
+        is_expired: number;
       }
     | undefined;
 
   if (!row || row.active !== 1) return null;
-  if (new Date(row.expires_at).getTime() <= Date.now()) {
+  if (row.is_expired === 1) {
     db.prepare(`DELETE FROM staff_sessions WHERE token_hash = ?`).run(tokenHash);
     return null;
   }

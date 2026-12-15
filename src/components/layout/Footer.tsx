@@ -164,6 +164,7 @@ export function Footer({
               <li>
                 <Link
                   href="/admin"
+                  prefetch={false}
                   className="text-neutral-500 transition-colors hover:text-neutral-300"
                 >
                   Admin Console
