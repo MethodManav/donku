@@ -23,6 +23,12 @@ export interface AdminUserSession {
   permissions: PermissionMap;
 }
 
+interface SignedPayload {
+  sid: string;
+  uid: string;
+  exp: number;
+}
+
 function getSigningSecret(): string {
   return (
     process.env.ADMIN_SESSION_SECRET ||
@@ -30,29 +36,39 @@ function getSigningSecret(): string {
   );
 }
 
-function signToken(rawToken: string): string {
+function signPayload(payload: SignedPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto
     .createHmac("sha256", getSigningSecret())
-    .update(rawToken)
+    .update(encoded)
     .digest("hex");
-  return `${rawToken}.${sig}`;
+  return `${encoded}.${sig}`;
 }
 
-function verifySignedToken(cookieValue: string): string | null {
+function verifySignedPayload(cookieValue: string): SignedPayload | null {
   const dotIdx = cookieValue.lastIndexOf(".");
   if (dotIdx <= 0) return null;
-  const rawToken = cookieValue.slice(0, dotIdx);
+  const encoded = cookieValue.slice(0, dotIdx);
   const providedSig = cookieValue.slice(dotIdx + 1);
   const expectedSig = crypto
     .createHmac("sha256", getSigningSecret())
-    .update(rawToken)
+    .update(encoded)
     .digest("hex");
 
   const a = Buffer.from(providedSig, "hex");
   const b = Buffer.from(expectedSig, "hex");
   if (a.length === 0 || a.length !== b.length) return null;
   if (!crypto.timingSafeEqual(a, b)) return null;
-  return rawToken;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8")
+    ) as SignedPayload;
+    if (!parsed.sid || !parsed.uid || !parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function createStaffSession(userId: string): {
@@ -60,8 +76,8 @@ export function createStaffSession(userId: string): {
   expiresAt: Date;
 } {
   const db = getDb();
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = hashToken(rawToken);
+  const sid = crypto.randomBytes(24).toString("hex");
+  const tokenHash = hashToken(sid);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
 
@@ -76,18 +92,22 @@ export function createStaffSession(userId: string): {
   );
 
   return {
-    cookieValue: signToken(rawToken),
+    cookieValue: signPayload({
+      sid,
+      uid: userId,
+      exp: expiresAt.getTime(),
+    }),
     expiresAt,
   };
 }
 
 export function destroyStaffSession(cookieValue: string | undefined): void {
   if (!cookieValue) return;
-  const rawToken = verifySignedToken(cookieValue);
-  if (!rawToken) return;
+  const payload = verifySignedPayload(cookieValue);
+  if (!payload) return;
   const db = getDb();
   db.prepare(`DELETE FROM staff_sessions WHERE token_hash = ?`).run(
-    hashToken(rawToken)
+    hashToken(payload.sid)
   );
 }
 
@@ -96,13 +116,14 @@ export async function getAdminSession(): Promise<AdminUserSession | null> {
   const cookieVal = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!cookieVal) return null;
 
-  const rawToken = verifySignedToken(cookieVal);
-  if (!rawToken) return null;
+  const payload = verifySignedPayload(cookieVal);
+  if (!payload) return null;
 
   const db = getDb();
-  const tokenHash = hashToken(rawToken);
+  const tokenHash = hashToken(payload.sid);
 
-  const row = db
+  // Check expiration in SQLite to avoid unstable Date.now() during Next 16 prerendering
+  const sessionRow = db
     .prepare(
       `SELECT u.id, u.name, u.email, u.role, u.custom_permissions_json, u.active,
         CASE WHEN s.expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now') THEN 1 ELSE 0 END as is_expired
@@ -122,18 +143,62 @@ export async function getAdminSession(): Promise<AdminUserSession | null> {
       }
     | undefined;
 
-  if (!row || row.active !== 1) return null;
-  if (row.is_expired === 1) {
-    db.prepare(`DELETE FROM staff_sessions WHERE token_hash = ?`).run(tokenHash);
-    return null;
+  if (sessionRow) {
+    if (sessionRow.active !== 1) return null;
+    if (sessionRow.is_expired === 1) {
+      db.prepare(`DELETE FROM staff_sessions WHERE token_hash = ?`).run(
+        tokenHash
+      );
+      return null;
+    }
+    return {
+      id: sessionRow.id,
+      name: sessionRow.name,
+      email: sessionRow.email,
+      role: sessionRow.role,
+      permissions: resolvePermissions(
+        sessionRow.role,
+        sessionRow.custom_permissions_json
+      ),
+    };
   }
 
+  // Stateless HMAC fallback for ephemeral serverless /tmp SQLite cold starts
+  const timeRow = db
+    .prepare(
+      `SELECT CASE WHEN ? <= (strftime('%s','now') * 1000) THEN 1 ELSE 0 END as is_expired`
+    )
+    .get(payload.exp) as { is_expired: number };
+
+  if (timeRow.is_expired === 1) return null;
+
+  const userRow = db
+    .prepare(
+      `SELECT id, name, email, role, custom_permissions_json, active
+       FROM staff_users WHERE id = ?`
+    )
+    .get(payload.uid) as
+    | {
+        id: string;
+        name: string;
+        email: string;
+        role: StaffRole;
+        custom_permissions_json: string | null;
+        active: number;
+      }
+    | undefined;
+
+  if (!userRow || userRow.active !== 1) return null;
+
   return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role,
-    permissions: resolvePermissions(row.role, row.custom_permissions_json),
+    id: userRow.id,
+    name: userRow.name,
+    email: userRow.email,
+    role: userRow.role,
+    permissions: resolvePermissions(
+      userRow.role,
+      userRow.custom_permissions_json
+    ),
   };
 }
 

@@ -92,26 +92,31 @@ export async function POST(request: Request) {
       }
     }
 
-    // Local secure storage fallback
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    // Local secure storage fallback (with data-URL fallback on read-only serverless fs)
+    try {
+      const uploadDir = path.join(process.cwd(), "public", "uploads");
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+
+      const filename = `donku_${Date.now()}_${crypto.randomBytes(6).toString("hex")}${ext}`;
+      const dest = path.join(uploadDir, filename);
+      fs.writeFileSync(dest, bytes);
+
+      const url = `/uploads/${filename}`;
+      recordAuditLog({
+        actor: session,
+        action: "media.uploaded",
+        resourceType: "media",
+        resourceId: filename,
+        newValue: { storage: "local", url },
+      });
+
+      return NextResponse.json({ url, storage: "local" });
+    } catch {
+      const dataUrl = `data:${file.type};base64,${bytes.toString("base64")}`;
+      return NextResponse.json({ url: dataUrl, storage: "inline" });
     }
-
-    const filename = `donku_${Date.now()}_${crypto.randomBytes(6).toString("hex")}${ext}`;
-    const dest = path.join(uploadDir, filename);
-    fs.writeFileSync(dest, bytes);
-
-    const url = `/uploads/${filename}`;
-    recordAuditLog({
-      actor: session,
-      action: "media.uploaded",
-      resourceType: "media",
-      resourceId: filename,
-      newValue: { storage: "local", url },
-    });
-
-    return NextResponse.json({ url, storage: "local" });
   } catch (err) {
     console.error("Upload error:", err);
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
